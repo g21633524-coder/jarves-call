@@ -128,13 +128,21 @@
         });
 
         const dados = await res.json();
-        const resposta = dados.candidates?.[0]?.content?.parts?.[0]?.text || "Desculpe Chefe, houve uma interferência na rede.";
+        
+        if (!res.ok) {
+          const msgErro = dados.error?.message || "Erro desconhecido";
+          document.getElementById("legenda").innerText = "Erro Google: " + msgErro;
+          falarResposta("Chefe, o Google retornou um erro: " + msgErro);
+          return;
+        }
+
+        const resposta = dados.candidates?.[0]?.content?.parts?.[0]?.text || "Sem resposta.";
         historico.push({ role: "model", parts: [{ text: resposta }] });
 
         document.getElementById("legenda").innerText = resposta;
         falarResposta(resposta);
       } catch (e) {
-        document.getElementById("legenda").innerText = "Erro de conexão, Chefe.";
+        document.getElementById("legenda").innerText = "Falha de rede: " + e.message;
         if (chamadaAtiva) reconhecimento.start();
       }
     }
