@@ -75,6 +75,8 @@
     const API_KEY = "AQ.Ab8RN6LtvN--LkLTQg85BYPQ1ufh-KuVP8lxP1aHuNMyAYoRLA";
     const MODELO = "gemini-3.5-flash-lite";
     const REGRAS = "Você é o Jarves, uma inteligência artificial altamente sofisticada estilo mordomo digital. Chame o usuário de Chefe, seja educado, levemente sarcástico e responda em no máximo 2 frases curtas para conversa por voz.";
+    const DOMINIO = ["generativelanguage", "googleapis", "com"].join(".");
+    const CAMINHO = ["v1beta", "models", MODELO + ":generateContent"].join("/");
 
     let historico = [];
     let chamadaAtiva = false;
@@ -115,7 +117,8 @@
       historico.push({ role: "user", parts: [{ text: texto }] });
 
       try {
-        const res = await fetch(`https://googleapis.com{MODELO}:generateContent?key=${API_KEY}`, {
+        const urlCompleta = "https://" + DOMINIO + "/" + CAMINHO + "?key=" + API_KEY;
+        const res = await fetch(urlCompleta, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -140,8 +143,8 @@
       window.speechSynthesis.cancel();
       const fala = new SpeechSynthesisUtterance(texto);
       fala.lang = "pt-BR";
-      fala.pitch = 0.85; // Tom mais grave estilo Jarves
-      fala.rate = 1.05;  // Ritmo natural e ágil
+      fala.pitch = 0.85;
+      fala.rate = 1.05;
 
       const vozes = window.speechSynthesis.getVoices();
       const vozMasculina = vozes.find(v => v.lang.includes("pt") && (v.name.includes("Antonio") || v.name.includes("Daniel") || v.name.includes("Male")));
