@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jarves - Call</title>
+  <style>
+    body {
+      background-color: #070b14;
+      color: #00d8ff;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      height: 100vh;
+      margin: 0;
+      padding: 40px 20px;
+      box-sizing: border-box;
+      text-align: center;
+    }
+    .status { font-size: 14px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.8; }
+    .orb {
+      width: 160px;
+      height: 160px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #00d8ff 0%, #0051ff 60%, transparent 100%);
+      box-shadow: 0 0 40px #00d8ff;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .orb.falando {
+      animation: pulsar 0.8s infinite alternate;
+    }
+    @keyframes pulsar {
+      from { transform: scale(1); box-shadow: 0 0 40px #00d8ff; }
+      to { transform: scale(1.25); box-shadow: 0 0 80px #00ffff; }
+    }
+    .legenda {
+      max-width: 90%;
+      min-height: 60px;
+      color: #e0f7ff;
+      font-size: 18px;
+      line-height: 1.4;
+    }
+    .controles { display: flex; gap: 20px; width: 100%; justify-content: center; }
+    button {
+      padding: 18px 32px;
+      border-radius: 50px;
+      border: none;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    #btnLigar { background-color: #00c853; color: #000; }
+    #btnDesligar { background-color: #ff1744; color: #fff; display: none; }
+  </style>
+</head>
+<body>
+
+  <div>
+    <h2>JARVES</h2>
+    <div class="status" id="status">Pronto para conectar</div>
+  </div>
+
+  <div class="orb" id="orb"></div>
+
+  <div class="legenda" id="legenda">Toque em Iniciar Call para conversar</div>
+
+  <div class="controles">
+    <button id="btnLigar" onclick="iniciarCall()">📞 Iniciar Call</button>
+    <button id="btnDesligar" onclick="encerrarCall()">📵 Encerrar</button>
+  </div>
+
+  <script>
+    const API_KEY = "AQ.Ab8RN6LtvN--LkLTQg85BYPQ1ufh-KuVP8lxP1aHuNMyAYoRLA";
+    const MODELO = "gemini-3.5-flash-lite";
+    const REGRAS = "Você é o Jarves, uma inteligência artificial altamente sofisticada estilo mordomo digital. Chame o usuário de Chefe, seja educado, levemente sarcástico e responda em no máximo 2 frases curtas para conversa por voz.";
+
+    let historico = [];
+    let chamadaAtiva = false;
+    let reconhecimento;
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    function configurarMicrofone() {
+      reconhecimento = new SpeechRecognition();
+      reconhecimento.lang = "pt-BR";
+      reconhecimento.interimResults = false;
+
+      reconhecimento.onstart = () => {
+        document.getElementById("status").innerText = "Ouvindo você, Chefe...";
+      };
+
+      reconhecimento.onresult = async (event) => {
+        const fala = event.results[0][0].transcript;
+        document.getElementById("legenda").innerText = `Você: "${fala}"`;
+        document.getElementById("status").innerText = "Processando...";
+        await perguntarAoJarves(fala);
+      };
+
+      reconhecimento.onerror = () => {
+        if (chamadaAtiva && !window.speechSynthesis.speaking) {
+          setTimeout(() => { try { reconhecimento.start(); } catch(e){} }, 500);
+        }
+      };
+
+      reconhecimento.onend = () => {
+        if (chamadaAtiva && !window.speechSynthesis.speaking) {
+          try { reconhecimento.start(); } catch(e){}
+        }
+      };
+    }
+
+    async function perguntarAoJarves(texto) {
+      historico.push({ role: "user", parts: [{ text: texto }] });
+
+      try {
+        const res = await fetch(`https://googleapis.com{MODELO}:generateContent?key=${API_KEY}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: REGRAS }] },
+            contents: historico
+          })
+        });
+
+        const dados = await res.json();
+        const resposta = dados.candidates?.[0]?.content?.parts?.[0]?.text || "Desculpe Chefe, houve uma interferência na rede.";
+        historico.push({ role: "model", parts: [{ text: resposta }] });
+
+        document.getElementById("legenda").innerText = resposta;
+        falarResposta(resposta);
+      } catch (e) {
+        document.getElementById("legenda").innerText = "Erro de conexão, Chefe.";
+        if (chamadaAtiva) reconhecimento.start();
+      }
+    }
+
+    function falarResposta(texto) {
+      window.speechSynthesis.cancel();
+      const fala = new SpeechSynthesisUtterance(texto);
+      fala.lang = "pt-BR";
+      fala.pitch = 0.85; // Tom mais grave estilo Jarves
+      fala.rate = 1.05;  // Ritmo natural e ágil
+
+      const vozes = window.speechSynthesis.getVoices();
+      const vozMasculina = vozes.find(v => v.lang.includes("pt") && (v.name.includes("Antonio") || v.name.includes("Daniel") || v.name.includes("Male")));
+      if (vozMasculina) fala.voice = vozMasculina;
+
+      fala.onstart = () => {
+        document.getElementById("status").innerText = "Jarves falando...";
+        document.getElementById("orb").classList.add("falando");
+      };
+
+      fala.onend = () => {
+        document.getElementById("orb").classList.remove("falando");
+        if (chamadaAtiva) {
+          try { reconhecimento.start(); } catch(e){}
+        }
+      };
+
+      window.speechSynthesis.speak(fala);
+    }
+
+    function iniciarCall() {
+      if (!SpeechRecognition) {
+        alert("Seu navegador não suporta reconhecimento de voz. Use o Google Chrome.");
+        return;
+      }
+      chamadaAtiva = true;
+      document.getElementById("btnLigar").style.display = "none";
+      document.getElementById("btnDesligar").style.display = "inline-block";
+      configurarMicrofone();
+      falarResposta("Pois não, Chefe? Estou na escuta.");
+    }
+
+    function encerrarCall() {
+      chamadaAtiva = false;
+      window.speechSynthesis.cancel();
+      if (reconhecimento) reconhecimento.stop();
+      document.getElementById("orb").classList.remove("falando");
+      document.getElementById("status").innerText = "Chamada encerrada";
+      document.getElementById("btnLigar").style.display = "inline-block";
+      document.getElementById("btnDesligar").style.display = "none";
+    }
+  </script>
+</body>
+</html>
